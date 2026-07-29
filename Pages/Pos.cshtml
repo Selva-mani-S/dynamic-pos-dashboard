@@ -1,0 +1,172 @@
+@page
+@model app.Pages.PosModel
+@{
+    ViewData["Title"] = "Point of Sale";
+}
+
+<div class="container mt-4" x-data="posData()">
+    <h1 class="mb-4">Point of Sale</h1>
+
+    <div class="row">
+        <!-- Products Selection -->
+        <div class="col-md-7">
+            <div class="card mb-4">
+                <div class="card-header">Select Items</div>
+                <div class="card-body">
+                    <div class="row row-cols-1 row-cols-md-3 g-4">
+                        @foreach (var item in Model.InventoryItems)
+                        {
+                            <div class="col">
+                                <div class="card h-100">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title">@item.Name</h5>
+                                        <p class="card-text text-muted">@item.SKU</p>
+                                        <p class="card-text fw-bold">$@item.Price.ToString("F2")</p>
+                                        <button class="btn btn-outline-primary btn-sm"
+                                                @@click="addToCart({ id: @item.Id, name: '@item.Name', price: @item.Price, stock: @item.Quantity })"
+                                                :disabled="@item.Quantity == 0">
+                                            @(item.Quantity > 0 ? "Add to Cart" : "Out of Stock")
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cart Panel -->
+        <div class="col-md-5">
+            <div class="card">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span>Current Order</span>
+                    <span class="badge bg-secondary" x-text="cart.length + ' Items'"></span>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Qty</th>
+                                <th>Price</th>
+                                <th>Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(item, index) in cart" :key="index">
+                                <tr>
+                                    <td x-text="item.name"></td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm w-75" x-model.number="item.quantity" min="1" :max="item.stock" @@change="updateCart()">
+                                    </td>
+                                    <td x-text="'$' + item.price.toFixed(2)"></td>
+                                    <td x-text="'$' + (item.price * item.quantity).toFixed(2)"></td>
+                                    <td>
+                                        <button class="btn btn-danger btn-sm" @@click="removeFromCart(index)">&times;</button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="cart.length === 0">
+                                <td colspan="5" class="text-center text-muted">Cart is empty</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="d-flex justify-content-between mt-3 fw-bold fs-5">
+                        <span>Total:</span>
+                        <span x-text="'$' + total.toFixed(2)"></span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button class="btn btn-success w-100 btn-lg"
+                            :disabled="cart.length === 0"
+                            @@click="checkout()">
+                        Checkout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function posData() {
+            return {
+                cart: [],
+                total: 0,
+
+                addToCart(product) {
+                    const existing = this.cart.find(i => i.id === product.id);
+                    if (existing) {
+                        if (existing.quantity < product.stock) {
+                            existing.quantity++;
+                        } else {
+                            alert('Cannot exceed available stock.');
+                        }
+                    } else {
+                        this.cart.push({
+                            id: product.id,
+                            name: product.name,
+                            price: product.price,
+                            stock: product.stock,
+                            quantity: 1
+                        });
+                    }
+                    this.updateCart();
+                },
+
+                removeFromCart(index) {
+                    this.cart.splice(index, 1);
+                    this.updateCart();
+                },
+
+                updateCart() {
+                    this.total = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                },
+
+                checkout() {
+                    if (this.cart.length === 0) return;
+
+                    const transaction = {
+                        Total: this.total,
+                        Items: this.cart.map(i => ({
+                            InventoryItemId: i.id,
+                            ItemName: i.name,
+                            Quantity: parseInt(i.quantity),
+                            UnitPrice: parseFloat(i.price)
+                        }))
+                    };
+
+                    const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+                    const headers = {
+                        'Content-Type': 'application/json'
+                    };
+                    if (tokenElement) {
+                        headers['X-CSRF-TOKEN'] = tokenElement.value;
+                    }
+
+                    // Use Fetch API to properly send JSON data instead of HTMX which defaults to form-data
+                    fetch('?handler=Checkout', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify(transaction)
+                    }).then(response => {
+                        if (response.headers.get("HX-Redirect")) {
+                            window.location.href = response.headers.get("HX-Redirect");
+                        } else if (response.ok) {
+                            window.location.href = '/Index';
+                        } else {
+                            alert("Checkout failed");
+                        }
+                    }).catch(error => {
+                        console.error('Error:', error);
+                        alert("Checkout failed");
+                    });
+                }
+            }
+        }
+    </script>
+}

@@ -1,0 +1,56 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container mt-4">
+    <h1 class="mb-4">Dashboard</h1>
+
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Sales</h5>
+                    <p class="card-text display-6">$@Model.TotalSales.ToString("F2")</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Inventory Items</h5>
+                    <p class="card-text display-6">@Model.TotalInventoryItems</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-danger mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Low Stock Alerts</h5>
+                    <p class="card-text display-6">@Model.LowStockItemsCount</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    POS Data Flow
+                </div>
+                <div class="card-body text-center">
+                    <pre class="mermaid">
+                        graph TD;
+                            A[Inventory Database] -->|Loads items| B(POS Interface);
+                            B -->|Selects item & qty| C{Cart};
+                            C -->|Checkout| D[Sales Record];
+                            D -->|Deduct qty| A;
+                            D -->|Add transaction| E[Dashboard Analytics];
+                    </pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
